@@ -17,7 +17,7 @@ if errorlevel 1 (
 if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
 if exist ProxyLaunch.spec del /q ProxyLaunch.spec
-python -m PyInstaller --noconfirm --clean --onedir --windowed --collect-all tzdata --add-data "assets\Vazirmatn-Regular.ttf;assets" --add-data "assets\Vazirmatn-Bold.ttf;assets" --add-data "assets\OFL.txt;assets" --add-data "assets\_tcl_data;_tcl_data" --name ProxyLaunch app.py
+python -m PyInstaller --noconfirm --clean --onedir --windowed --collect-all tzdata --add-data "assets\Vazirmatn-Regular.ttf;assets" --add-data "assets\Vazirmatn-Bold.ttf;assets" --add-data "assets\OFL.txt;assets" --add-data "assets\_tcl_data;_tcl_data" --add-data "assets\_tk_data;_tk_data" --name ProxyLaunch app.py
 if errorlevel 1 (
  echo Build failed. Copy the complete error output.
  pause
