@@ -10,7 +10,9 @@ ProxyLaunch is a small, open-source Windows desktop tool for starting a selected
 - Automatically probe common local proxy ports, including `7890`, `7891`, `8080`, `10809`, `10810`, and `12334`.
 - Verify that the configured proxy can reach the internet before launching.
 - Keep proxy settings scoped to the launched process; Windows system proxy settings are not changed.
-- Show active VPN adapters, public IP, approximate IP location, route, DNS, and IPv6 status.
+- Show the exit IP's approximate city, country, and time zone; the dashboard clock follows that detected time zone.
+- Pass the detected `TZ` time-zone value to the launched process when available, without changing the Windows clock.
+- Show active VPN adapters, public IP, route, DNS, and IPv6 status.
 - Uses a warning-only policy: a missing VPN never prevents an app from starting.
 
 ## Requirements
@@ -54,7 +56,7 @@ If no proxy is configured, ProxyLaunch launches the app normally using its usual
 
 ## Privacy and security
 
-ProxyLaunch makes public-IP and IP-geolocation requests only when you select the connection-check action or proxy auto-detection. The location result is approximate. It does not change your account location, system clock, Windows-wide proxy configuration, or VPN configuration.
+ProxyLaunch makes public-IP and IP-geolocation requests when you select the connection-check action, proxy auto-detection, or launch an app. The location result is approximate. It does not change your account location, system clock, Windows-wide proxy configuration, or VPN configuration. The optional `TZ` value is scoped only to the launched process; support for it depends on that application's runtime.
 
 Use ProxyLaunch only with applications and network services whose terms and policies you are authorized to follow.
 

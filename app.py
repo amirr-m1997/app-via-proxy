@@ -5,6 +5,7 @@ import queue
 import threading
 import subprocess
 import urllib.request
+import urllib.parse
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -154,6 +155,14 @@ def fetch_text_via_proxy(url, proxy_url):
     with opener.open(req, timeout=5) as response:
         return response.read(256).decode("utf-8", errors="replace").strip()
 
+def fetch_json_via_proxy(url, proxy_url):
+    """Fetch a JSON endpoint through an explicitly configured HTTP proxy."""
+    handler = urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
+    opener = urllib.request.build_opener(handler)
+    req = urllib.request.Request(url, headers={"User-Agent": "ProxyLaunch/1.0"})
+    with opener.open(req, timeout=12) as response:
+        return json.loads(response.read(65536).decode("utf-8", errors="replace"))
+
 def find_http_proxy():
     """Probe common loopback HTTP/mixed proxy listeners with real traffic."""
     for port in COMMON_HTTP_PROXY_PORTS:
@@ -171,6 +180,7 @@ class ProxyLaunchApp(tk.Tk):
         super().__init__()
         self.cfg = load_config()
         self.q = queue.Queue()
+        self.target_timezone = None
         self.title(APP_NAME)
         self.geometry("760x650")
         self.minsize(690, 590)
@@ -201,7 +211,7 @@ class ProxyLaunchApp(tk.Tk):
         ttk.Label(root, text="Launch any Windows app through a local HTTP proxy",
                   style="Sub.TLabel").pack(anchor="w", pady=(3,14))
         row1 = ttk.Frame(root); row1.pack(fill="x")
-        self.clock = self.card(row1, "زمان محلی", "—", 0)
+        self.clock = self.card(row1, "زمان مقصد", "—", 0)
         self.vpn = self.card(row1, "VPN", "بررسی نشده", 1)
         self.ip = self.card(row1, "Public IP", "بررسی نشده", 2)
         row2 = ttk.Frame(root); row2.pack(fill="x", pady=(10,0))
@@ -253,7 +263,8 @@ class ProxyLaunchApp(tk.Tk):
 
     def tick(self):
         try:
-            now=datetime.now().astimezone()
+            zone = ZoneInfo(self.target_timezone) if self.target_timezone else datetime.now().astimezone().tzinfo
+            now=datetime.now(zone)
             self.clock.configure(text=now.strftime("%d %b %Y  %H:%M:%S %Z"))
         except ZoneInfoNotFoundError:
             self.clock.configure(text="Timezone database missing")
@@ -318,6 +329,12 @@ class ProxyLaunchApp(tk.Tk):
                 region=geo.get("region") or ""
                 country=geo.get("country_name") or geo.get("country") or "نامشخص"
                 timezone=geo.get("timezone") or "نامشخص"
+                if timezone != "نامشخص":
+                    try:
+                        ZoneInfo(timezone)
+                        self.target_timezone = timezone
+                    except ZoneInfoNotFoundError:
+                        self.target_timezone = None
                 self.vpn.configure(text=(f"Connected · {vpn_names}" if vpns else "VPN فعال یافت نشد"))
                 self.ip.configure(text=ip)
                 self.city.configure(text=f"{city}, {region} · {country}")
@@ -334,7 +351,7 @@ class ProxyLaunchApp(tk.Tk):
                 self.log(f"Route to 1.1.1.1: {route.get('InterfaceAlias')} | source {route.get('IPAddress')}")
                 self.log("VPN DNS: "+(", ".join(dns) if dns else "یافت نشد"))
                 self.log(f"Public IP: {ip}")
-                self.log(f"IP geolocation (approx): {city}, {region}, {country} | timezone: {timezone}")
+                self.log(f"مقصد IP (تقریبی): {city}, {region}, {country} | timezone: {timezone}")
                 self.log(f"IPv6 check: {ipv6}")
                 if not vpns: self.log("هشدار: VPN متصل گزارش نشده است.")
                 elif vpn_indexes and route.get("InterfaceIndex") not in vpn_indexes:
@@ -387,8 +404,20 @@ class ProxyLaunchApp(tk.Tk):
                 self.log(f"{app_name} با پراکسی تأییدشده اجرا می‌شود: {proxy} | خروجی: {proxy_ip}")
             else:
                 self.log(f"هشدار: {app_name} بدون پراکسی صریح اجرا می‌شود؛ فقط تنظیمات معمول شبکهٔ ویندوز را خواهد دید.")
+            try:
+                geo = fetch_json_via_proxy(self.cfg["geo_url"], proxy) if proxy else fetch_json(self.cfg["geo_url"])
+                timezone = geo.get("timezone")
+                if timezone:
+                    ZoneInfo(timezone)
+                    self.target_timezone = timezone
+                    env["TZ"] = timezone
+                    city = geo.get("city") or "نامشخص"
+                    country = geo.get("country_name") or geo.get("country") or "نامشخص"
+                    self.log(f"منطقه‌زمانی فرایند از IP خروجی تنظیم شد: {timezone} ({city}, {country})")
+            except Exception as exc:
+                self.log(f"تشخیص منطقه‌زمانی خروجی ناموفق بود؛ تنظیم ساعت فرایند اعمال نشد: {exc}")
             subprocess.Popen(command,cwd=str(Path(exe).parent),env=env)
-            self.log(f"درخواست اجرای {app_name} ارسال شد؛ ساعت ویندوز و موقعیت حساب Google تغییر نکرده‌اند.")
+            self.log(f"درخواست اجرای {app_name} ارسال شد. ساعت ویندوز تغییر نمی‌کند؛ TZ فقط به فرایند جدید داده می‌شود.")
         except Exception as e:
             messagebox.showerror("خطا",str(e))
 
