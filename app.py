@@ -357,7 +357,7 @@ class ProxyLaunchApp(tk.Tk):
         hero.pack(fill="x")
         ttk.Label(hero, text="ProxyLaunch", style="Title.TLabel").pack(side="left", anchor="w")
         ttk.Button(hero, text="راهنما", command=self.show_help).pack(side="right")
-        ttk.Label(root, text="اجرای ایزولهٔ برنامه‌ها با پراکسی HTTP یا VPN از نوع TUN",
+        ttk.Label(root, text="اجرای ایزولهٔ برنامه‌ها با پراکسی محلی یا وی‌پی‌ان تونلی",
                   style="Sub.TLabel").pack(anchor="w", pady=(3, 7))
         status = ttk.Label(root, textvariable=self.status_var, style="Sub.TLabel",
                            foreground="#7dd3fc")
@@ -366,7 +366,7 @@ class ProxyLaunchApp(tk.Tk):
         row1 = ttk.Frame(root); row1.pack(fill="x")
         self.clock = self.card(row1, "زمان مقصد", "—", 0)
         self.vpn = self.card(row1, "VPN", "بررسی نشده", 1)
-        self.ip = self.card(row1, "Public IP", "بررسی نشده", 2)
+        self.ip = self.card(row1, "آی‌پی عمومی", "بررسی نشده", 2)
 
         row2 = ttk.Frame(root); row2.pack(fill="x", pady=(10, 0))
         self.city = self.card(row2, "موقعیت تقریبی IP", "بررسی نشده", 0)
@@ -392,7 +392,7 @@ class ProxyLaunchApp(tk.Tk):
                                                             padx=8, pady=(8, 0))
         ttk.Button(settings, text="انتخاب فایل", command=self.browse).grid(row=2, column=2, pady=(8, 0))
 
-        ttk.Label(settings, text="HTTP proxy (اختیاری):", background="#1b2940"
+        ttk.Label(settings, text="پراکسی HTTP (اختیاری):", background="#1b2940"
                   ).grid(row=3, column=0, sticky="w", pady=(8, 0))
         self.proxy_var = tk.StringVar()
         ttk.Entry(settings, textvariable=self.proxy_var).grid(row=3, column=1, sticky="ew",
@@ -405,15 +405,15 @@ class ProxyLaunchApp(tk.Tk):
         self.isolate_var = tk.BooleanVar(value=False)
         self.spoof_tz_var = tk.BooleanVar(value=True)
         self.locale_var = tk.StringVar(value="en-GB")
-        ttk.Checkbutton(opts, text="پروفایل جدا (user-data-dir)",
+        ttk.Checkbutton(opts, text="پروفایل جدا برای Electron",
                         variable=self.isolate_var, style="Card.TCheckbutton").pack(side="left")
         ttk.Checkbutton(opts, text="تنظیم TZ برای فرایند",
                         variable=self.spoof_tz_var, style="Card.TCheckbutton").pack(side="left", padx=(14, 0))
-        ttk.Label(opts, text="  Locale hint:", background="#1b2940").pack(side="left")
+        ttk.Label(opts, text="  زبان برنامه:", background="#1b2940").pack(side="left")
         ttk.Entry(opts, textvariable=self.locale_var, width=8).pack(side="left", padx=6)
 
         ttk.Label(settings,
-                  text="اگر TUN VPN فعال است، پراکسی HTTP لازم نیست. پروفایل جدا فقط برای Electron اعمال می‌شود؛ Locale یک hint است و همهٔ برنامه‌ها آن را پشتیبانی نمی‌کنند.",
+                  text="با وی‌پی‌ان تونلی، پراکسی HTTP لازم نیست. پروفایل جدا فقط برای Electron است؛ گزینهٔ زبان ممکن است در همهٔ برنامه‌ها اعمال نشود.",
                   background="#1b2940", foreground="#a9bad2"
                   ).grid(row=5, column=1, columnspan=2, sticky="w", padx=8, pady=(8, 0))
 
@@ -422,7 +422,7 @@ class ProxyLaunchApp(tk.Tk):
         self.load_profile()
 
         buttons = ttk.Frame(root); buttons.pack(fill="x")
-        ttk.Button(buttons, text="بررسی اتصال و موقعیت IP", command=self.refresh).pack(side="left")
+        ttk.Button(buttons, text="بررسی اتصال و موقعیت آی‌پی", command=self.refresh).pack(side="left")
         ttk.Button(buttons, text="ذخیره تنظیمات", command=self.save).pack(side="left", padx=8)
         ttk.Button(buttons, text="اجرای برنامه با تنظیمات بالا", command=self.launch,
                    style="Accent.TButton").pack(side="right")
@@ -460,15 +460,15 @@ class ProxyLaunchApp(tk.Tk):
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="راهنمای سریع", style="Title.TLabel").pack(anchor="e")
         text = (
-            "۱. یک «پروفایل جدید» بسازید و فایل exe برنامه را انتخاب کنید.\n\n"
-            "۲. اگر از Clash یا v2rayN استفاده می‌کنید، آدرس HTTP/mixed را وارد کنید "
-            "یا «تشخیص خودکار» را بزنید. برای VPN از نوع TUN، پراکسی لازم نیست.\n\n"
-            "۳. «بررسی اتصال» را اجرا کنید تا IP خروجی، کشور و منطقه‌زمانی بررسی شود.\n\n"
-            "۴. برای Electron می‌توانید «پروفایل جدا» را فعال کنید تا داده‌های همان برنامه جدا بمانند.\n\n"
+            "۱. یک «پروفایل جدید» بسازید و فایل اجرایی برنامه را انتخاب کنید.\n\n"
+            "۲. اگر از Clash یا v2rayN استفاده می‌کنید، نشانی پراکسی محلی را وارد کنید "
+            "یا «تشخیص خودکار» را بزنید. برای وی‌پی‌ان تونلی، پراکسی لازم نیست.\n\n"
+            "۳. «بررسی اتصال» را اجرا کنید تا آی‌پی خروجی، کشور و منطقه‌زمانی بررسی شود.\n\n"
+            "۴. برای برنامه‌های Electron، «پروفایل جدا» را فعال کنید تا داده‌های آن برنامه جدا بمانند.\n\n"
             "۵. «اجرای برنامه» را بزنید. تنظیمات فقط برای همان فرایند اعمال می‌شوند؛ "
             "تنظیمات سراسری ویندوز تغییر نمی‌کند."
         )
-        ttk.Label(frame, text=text, justify="right", wraplength=550,
+        ttk.Label(frame, text=text, justify="right", anchor="e", wraplength=550,
                   style="Sub.TLabel").pack(anchor="e", pady=(12, 16))
         ttk.Button(frame, text="متوجه شدم", command=guide.destroy, style="Accent.TButton").pack(anchor="e")
 
