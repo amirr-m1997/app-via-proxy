@@ -62,6 +62,10 @@ ProxyLaunch makes public-IP and IP-geolocation requests when you select the conn
 
 Use ProxyLaunch only with applications and network services whose terms and policies you are authorized to follow.
 
+## Fonts
+
+The Windows build bundles [Vazirmatn](https://github.com/rastikerdar/vazirmatn) for the Persian user interface. It is licensed under the SIL Open Font License 1.1; its license text is included at `assets/OFL.txt`.
+
 ## Contributing
 
 Issues and pull requests are welcome. Please include clear reproduction steps for bugs and avoid committing generated `build/` or `dist/` files.

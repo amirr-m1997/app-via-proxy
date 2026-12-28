@@ -4,6 +4,8 @@ import time
 import queue
 import threading
 import subprocess
+import sys
+import ctypes
 import urllib.request
 import urllib.parse
 from pathlib import Path
@@ -16,6 +18,27 @@ APP_NAME = "ProxyLaunch"
 CONFIG_PATH = Path(os.environ.get("APPDATA", str(Path.home()))) / "ProxyLaunch" / "config.json"
 COMMON_HTTP_PROXY_PORTS = (7890, 7891, 8080, 10809, 10810, 12334)
 TUN_MARKERS = ("openvpn", "tap", "tun", "wintun", "wireguard", "ikev2", "l2tp", "sstp", "pptp")
+
+
+def resource_path(relative_path):
+    """Find a bundled asset both from source and from a PyInstaller build."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / relative_path
+
+
+def load_vazirmatn():
+    """Register bundled Vazirmatn fonts privately for this process on Windows."""
+    if os.name != "nt":
+        return "Segoe UI"
+    try:
+        add_font = ctypes.windll.gdi32.AddFontResourceExW
+        for name in ("Vazirmatn-Regular.ttf", "Vazirmatn-Bold.ttf"):
+            font_path = resource_path(Path("assets") / name)
+            if font_path.is_file():
+                add_font(str(font_path), 0x10, None)  # FR_PRIVATE
+        return "Vazirmatn"
+    except Exception:
+        return "Segoe UI"
 
 
 def default_profile():
@@ -293,6 +316,8 @@ class ProxyLaunchApp(tk.Tk):
         self.target_timezone = None
         self.profile_var = tk.StringVar(value=self.cfg["active_profile"])
         self.loaded_profile = self.cfg["active_profile"]
+        self.ui_font = load_vazirmatn()
+        self.status_var = tk.StringVar(value="آماده برای انتخاب یا اجرای پروفایل")
         self.title(APP_NAME)
         self.geometry("820x720")
         self.minsize(740, 660)
@@ -312,22 +337,31 @@ class ProxyLaunchApp(tk.Tk):
             pass
         s.configure("TFrame", background="#101827")
         s.configure("Card.TFrame", background="#1b2940")
-        s.configure("TLabel", background="#101827", foreground="#e8eef8", font=("Segoe UI", 10))
-        s.configure("Title.TLabel", font=("Segoe UI", 19, "bold"), foreground="#ffffff")
-        s.configure("Sub.TLabel", foreground="#a9bad2")
+        s.configure("TLabel", background="#101827", foreground="#e8eef8", font=(self.ui_font, 10))
+        s.configure("Title.TLabel", font=(self.ui_font, 22, "bold"), foreground="#ffffff")
+        s.configure("Sub.TLabel", foreground="#a9bad2", font=(self.ui_font, 10))
         s.configure("Value.TLabel", background="#1b2940", foreground="#ffffff",
-                    font=("Segoe UI", 11, "bold"))
-        s.configure("TButton", font=("Segoe UI", 10, "bold"), padding=8)
+                    font=(self.ui_font, 11, "bold"))
+        s.configure("TButton", font=(self.ui_font, 10, "bold"), padding=8)
+        s.configure("Accent.TButton", background="#1d8cf8", foreground="#ffffff",
+                    font=(self.ui_font, 10, "bold"), padding=9)
+        s.map("Accent.TButton", background=[("active", "#46a5ff")])
         s.configure("TEntry", padding=6)
-        s.configure("Card.TCheckbutton", background="#1b2940", foreground="#e8eef8")
+        s.configure("Card.TCheckbutton", background="#1b2940", foreground="#e8eef8", font=(self.ui_font, 10))
         s.map("Card.TCheckbutton", background=[("active", "#1b2940")])
 
     def build(self):
         root = ttk.Frame(self, padding=18)
         root.pack(fill="both", expand=True)
-        ttk.Label(root, text="ProxyLaunch", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(root, text="Launch any Windows app through a local HTTP proxy or TUN VPN",
-                  style="Sub.TLabel").pack(anchor="w", pady=(3, 14))
+        hero = ttk.Frame(root)
+        hero.pack(fill="x")
+        ttk.Label(hero, text="ProxyLaunch", style="Title.TLabel").pack(side="left", anchor="w")
+        ttk.Button(hero, text="راهنما", command=self.show_help).pack(side="right")
+        ttk.Label(root, text="اجرای ایزولهٔ برنامه‌ها با پراکسی HTTP یا VPN از نوع TUN",
+                  style="Sub.TLabel").pack(anchor="w", pady=(3, 7))
+        status = ttk.Label(root, textvariable=self.status_var, style="Sub.TLabel",
+                           foreground="#7dd3fc")
+        status.pack(anchor="w", pady=(0, 14))
 
         row1 = ttk.Frame(root); row1.pack(fill="x")
         self.clock = self.card(row1, "زمان مقصد", "—", 0)
@@ -390,11 +424,12 @@ class ProxyLaunchApp(tk.Tk):
         buttons = ttk.Frame(root); buttons.pack(fill="x")
         ttk.Button(buttons, text="بررسی اتصال و موقعیت IP", command=self.refresh).pack(side="left")
         ttk.Button(buttons, text="ذخیره تنظیمات", command=self.save).pack(side="left", padx=8)
-        ttk.Button(buttons, text="اجرای برنامه با تنظیمات بالا", command=self.launch).pack(side="right")
+        ttk.Button(buttons, text="اجرای برنامه با تنظیمات بالا", command=self.launch,
+                   style="Accent.TButton").pack(side="right")
 
         ttk.Label(root, text="گزارش جزئیات", style="Sub.TLabel").pack(anchor="w", pady=(12, 5))
         self.logbox = tk.Text(root, height=12, bg="#0b1220", fg="#dce7f7", insertbackground="white",
-                              relief="flat", wrap="word", font=("Consolas", 9), padx=10, pady=8)
+                              relief="flat", wrap="word", font=(self.ui_font, 9), padx=10, pady=8)
         self.logbox.pack(fill="both", expand=True)
         self.logbox.configure(state="disabled")
 
@@ -408,10 +443,34 @@ class ProxyLaunchApp(tk.Tk):
         return v
 
     def log(self, msg):
+        self.status_var.set(msg)
         self.logbox.configure(state="normal")
         self.logbox.insert("end", f"[{time.strftime('%H:%M:%S')}] {msg}\n")
         self.logbox.see("end")
         self.logbox.configure(state="disabled")
+
+    def show_help(self):
+        guide = tk.Toplevel(self)
+        guide.title("راهنمای سریع ProxyLaunch")
+        guide.configure(bg="#101827")
+        guide.resizable(False, False)
+        guide.transient(self)
+        guide.grab_set()
+        frame = ttk.Frame(guide, padding=20)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="راهنمای سریع", style="Title.TLabel").pack(anchor="e")
+        text = (
+            "۱. یک «پروفایل جدید» بسازید و فایل exe برنامه را انتخاب کنید.\n\n"
+            "۲. اگر از Clash یا v2rayN استفاده می‌کنید، آدرس HTTP/mixed را وارد کنید "
+            "یا «تشخیص خودکار» را بزنید. برای VPN از نوع TUN، پراکسی لازم نیست.\n\n"
+            "۳. «بررسی اتصال» را اجرا کنید تا IP خروجی، کشور و منطقه‌زمانی بررسی شود.\n\n"
+            "۴. برای Electron می‌توانید «پروفایل جدا» را فعال کنید تا داده‌های همان برنامه جدا بمانند.\n\n"
+            "۵. «اجرای برنامه» را بزنید. تنظیمات فقط برای همان فرایند اعمال می‌شوند؛ "
+            "تنظیمات سراسری ویندوز تغییر نمی‌کند."
+        )
+        ttk.Label(frame, text=text, justify="right", wraplength=550,
+                  style="Sub.TLabel").pack(anchor="e", pady=(12, 16))
+        ttk.Button(frame, text="متوجه شدم", command=guide.destroy, style="Accent.TButton").pack(anchor="e")
 
     def tick(self):
         try:
