@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyInstaller output
+build/
+build-*/
+dist/
+dist-*/
+*.spec
+
+# Release archives and local configuration
+*.zip
+config.json
+
+# Windows and editor files
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
