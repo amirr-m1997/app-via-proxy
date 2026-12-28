@@ -10,7 +10,7 @@ from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP_NAME = "ProxyLaunch"
 CONFIG_PATH = Path(os.environ.get("APPDATA", str(Path.home()))) / "ProxyLaunch" / "config.json"
@@ -18,15 +18,27 @@ COMMON_HTTP_PROXY_PORTS = (7890, 7891, 8080, 10809, 10810, 12334)
 
 def load_config():
     defaults = {
-        "target_exe": "",
-        "proxy_url": "",
         "geo_url": "https://ipapi.co/json/",
-        "ip_url": "https://api.ipify.org"
+        "ip_url": "https://api.ipify.org",
+        "active_profile": "Default",
+        "profiles": {"Default": {"target_exe": "", "proxy_url": ""}},
     }
+    stored = {}
     try:
-        defaults.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+        stored = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        defaults.update(stored)
     except Exception:
         pass
+    # Migrate the original single-profile configuration without losing it.
+    if "profiles" not in stored or not isinstance(defaults.get("profiles"), dict):
+        defaults["profiles"] = {"Default": {
+            "target_exe": defaults.get("target_exe", ""),
+            "proxy_url": defaults.get("proxy_url", ""),
+        }}
+    if not defaults["profiles"]:
+        defaults["profiles"] = {"Default": {"target_exe": "", "proxy_url": ""}}
+    if defaults.get("active_profile") not in defaults["profiles"]:
+        defaults["active_profile"] = next(iter(defaults["profiles"]))
     return defaults
 
 def save_config(cfg):
@@ -181,6 +193,8 @@ class ProxyLaunchApp(tk.Tk):
         self.cfg = load_config()
         self.q = queue.Queue()
         self.target_timezone = None
+        self.profile_var = tk.StringVar(value=self.cfg["active_profile"])
+        self.loaded_profile = self.cfg["active_profile"]
         self.title(APP_NAME)
         self.geometry("760x650")
         self.minsize(690, 590)
@@ -221,21 +235,26 @@ class ProxyLaunchApp(tk.Tk):
 
         settings = ttk.Frame(root, style="Card.TFrame", padding=12)
         settings.pack(fill="x", pady=13)
-        ttk.Label(settings, text="تنظیمات", background="#1b2940", foreground="white",
+        ttk.Label(settings, text="تنظیمات پروفایل", background="#1b2940", foreground="white",
                   font=("Segoe UI", 11, "bold")).grid(row=0,column=0,columnspan=3,sticky="w",pady=(0,8))
-        ttk.Label(settings, text="VPN detection:", background="#1b2940").grid(row=1,column=0,sticky="w")
-        ttk.Label(settings, text="Automatic (any active VPN)", background="#1b2940", foreground="#ffffff").grid(row=1,column=1,sticky="w",padx=8)
+        ttk.Label(settings, text="پروفایل:", background="#1b2940").grid(row=1,column=0,sticky="w")
+        self.profile_box = ttk.Combobox(settings, textvariable=self.profile_var, state="readonly")
+        self.profile_box.grid(row=1,column=1,sticky="ew",padx=8)
+        self.profile_box.bind("<<ComboboxSelected>>", self.change_profile)
+        ttk.Button(settings,text="پروفایل جدید",command=self.new_profile).grid(row=1,column=2)
         ttk.Label(settings,text="برنامهٔ مقصد:",background="#1b2940").grid(row=2,column=0,sticky="w",pady=(8,0))
-        self.exe_var = tk.StringVar(value=self.cfg.get("target_exe", ""))
+        self.exe_var = tk.StringVar()
         ttk.Entry(settings,textvariable=self.exe_var).grid(row=2,column=1,sticky="ew",padx=8,pady=(8,0))
         ttk.Button(settings,text="انتخاب فایل",command=self.browse).grid(row=2,column=2,pady=(8,0))
         ttk.Label(settings,text="HTTP proxy:",background="#1b2940").grid(row=3,column=0,sticky="w",pady=(8,0))
-        self.proxy_var = tk.StringVar(value=self.cfg.get("proxy_url", ""))
+        self.proxy_var = tk.StringVar()
         ttk.Entry(settings,textvariable=self.proxy_var).grid(row=3,column=1,sticky="ew",padx=8,pady=(8,0))
         ttk.Button(settings,text="تشخیص خودکار",command=self.detect_proxy).grid(row=3,column=2,pady=(8,0))
         ttk.Label(settings,text="فقط برای برنامهٔ اجراشده اعمال می‌شود؛ نمونه: http://127.0.0.1:7890",
                   background="#1b2940",foreground="#a9bad2").grid(row=4,column=1,sticky="w",padx=8,pady=(3,0))
         settings.columnconfigure(1,weight=1)
+        self.refresh_profile_list()
+        self.load_profile()
 
         buttons=ttk.Frame(root); buttons.pack(fill="x")
         ttk.Button(buttons,text="بررسی اتصال و موقعیت IP",command=self.refresh).pack(side="left")
@@ -276,9 +295,49 @@ class ProxyLaunchApp(tk.Tk):
         if p: self.exe_var.set(p)
 
     def save(self):
-        self.cfg["target_exe"]=self.exe_var.get().strip()
-        self.cfg["proxy_url"]=self.proxy_var.get().strip()
+        profile = self.profile_var.get()
+        self.cfg["profiles"][profile] = {
+            "target_exe": self.exe_var.get().strip(),
+            "proxy_url": self.proxy_var.get().strip(),
+        }
+        self.cfg["active_profile"] = profile
         save_config(self.cfg); self.log("تنظیمات ذخیره شد.")
+
+    def refresh_profile_list(self):
+        self.profile_box["values"] = list(self.cfg["profiles"].keys())
+
+    def load_profile(self):
+        profile = self.cfg["profiles"].get(self.profile_var.get(), {})
+        self.exe_var.set(profile.get("target_exe", ""))
+        self.proxy_var.set(profile.get("proxy_url", ""))
+        self.loaded_profile = self.profile_var.get()
+
+    def change_profile(self, _event=None):
+        self.cfg["profiles"][self.loaded_profile] = {
+            "target_exe": self.exe_var.get().strip(),
+            "proxy_url": self.proxy_var.get().strip(),
+        }
+        self.cfg["active_profile"] = self.profile_var.get()
+        self.load_profile()
+        save_config(self.cfg)
+        self.log(f"پروفایل فعال: {self.profile_var.get()}")
+
+    def new_profile(self):
+        name = simpledialog.askstring("پروفایل جدید", "نام پروفایل را وارد کنید:", parent=self)
+        if not name:
+            return
+        name = name.strip()
+        if not name:
+            return
+        if name in self.cfg["profiles"]:
+            messagebox.showerror("پروفایل تکراری", "پروفایلی با این نام وجود دارد.")
+            return
+        self.cfg["profiles"][name] = {"target_exe": "", "proxy_url": ""}
+        self.profile_var.set(name)
+        self.refresh_profile_list()
+        self.load_profile()
+        self.save()
+        self.log(f"پروفایل جدید ساخته شد: {name}")
 
     def detect_proxy(self):
         self.log("در حال جست‌وجوی پراکسی HTTP محلی...")
@@ -290,18 +349,24 @@ class ProxyLaunchApp(tk.Tk):
     def refresh(self):
         self.save()
         self.log("در حال بررسی VPN، مسیر، DNS، IP و موقعیت تقریبی...")
-        threading.Thread(target=self.worker,daemon=True).start()
+        threading.Thread(target=self.worker, args=(self.proxy_var.get(),), daemon=True).start()
 
-    def worker(self):
+    def worker(self, proxy_value):
         try:
             vpns=get_active_vpns()
             route=get_route()
             dns=get_dns(vpns[0]["InterfaceAlias"]) if vpns else []
-            ip=fetch_text(self.cfg["ip_url"])
-            geo=fetch_json(self.cfg["geo_url"])
+            direct_ip=fetch_text(self.cfg["ip_url"])
+            direct_geo=fetch_json(self.cfg["geo_url"])
+            proxy = normalise_proxy(proxy_value)
+            if proxy:
+                ip=fetch_text_via_proxy(self.cfg["ip_url"], proxy)
+                geo=fetch_json_via_proxy(self.cfg["geo_url"], proxy)
+            else:
+                ip, geo = direct_ip, direct_geo
             try: ipv6=fetch_text("https://api6.ipify.org")
             except Exception: ipv6="در دسترس نیست یا پاسخ نداد"
-            self.q.put(("ok",vpns,route,dns,ip,geo,ipv6))
+            self.q.put(("ok",vpns,route,dns,ip,geo,ipv6,direct_ip,bool(proxy)))
         except Exception as e:
             self.q.put(("err",str(e)))
 
@@ -322,7 +387,7 @@ class ProxyLaunchApp(tk.Tk):
                     self.log("خطا در بررسی: "+item[1])
                     self.log("ممکن است API موقعیت‌یابی یا دسترسی PowerShell پاسخ نداده باشد.")
                     continue
-                _,vpns,route,dns,ip,geo,ipv6=item
+                _,vpns,route,dns,ip,geo,ipv6,direct_ip,using_proxy=item
                 vpn_names = ", ".join(vpn.get("Name", "Unknown") for vpn in vpns)
                 vpn_indexes = {vpn.get("InterfaceIndex") for vpn in vpns if vpn.get("InterfaceIndex") is not None}
                 city=geo.get("city") or "نامشخص"
@@ -351,6 +416,8 @@ class ProxyLaunchApp(tk.Tk):
                 self.log(f"Route to 1.1.1.1: {route.get('InterfaceAlias')} | source {route.get('IPAddress')}")
                 self.log("VPN DNS: "+(", ".join(dns) if dns else "یافت نشد"))
                 self.log(f"Public IP: {ip}")
+                if using_proxy:
+                    self.log(f"Direct public IP: {direct_ip} | Proxy exit IP: {ip}")
                 self.log(f"مقصد IP (تقریبی): {city}, {region}, {country} | timezone: {timezone}")
                 self.log(f"IPv6 check: {ipv6}")
                 if not vpns: self.log("هشدار: VPN متصل گزارش نشده است.")

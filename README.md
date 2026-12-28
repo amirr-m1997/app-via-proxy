@@ -7,8 +7,10 @@ ProxyLaunch is a small, open-source Windows desktop tool for starting a selected
 ## Features
 
 - Launch any selected Windows executable through an HTTP or HTTPS proxy.
+- Keep separate named profiles for each app, with an independent executable path and proxy setting.
 - Automatically probe common local proxy ports, including `7890`, `7891`, `8080`, `10809`, `10810`, and `12334`.
 - Verify that the configured proxy can reach the internet before launching.
+- Compare the direct public IP with the configured proxy's exit IP during a connection check.
 - Keep proxy settings scoped to the launched process; Windows system proxy settings are not changed.
 - Show the exit IP's approximate city, country, and time zone; the dashboard clock follows that detected time zone.
 - Pass the detected `TZ` time-zone value to the launched process when available, without changing the Windows clock.
@@ -48,7 +50,7 @@ The result is `dist\ProxyLaunch\ProxyLaunch.exe`.
 
 1. Start your VPN or proxy client, if you use one.
 2. Make sure it exposes an HTTP/mixed listener, or enter its address manually.
-3. Choose the Windows application you want to run.
+3. Create a named profile for the Windows application you want to run.
 4. Select **Auto detect** or enter a proxy URL such as `http://127.0.0.1:7890`.
 5. Select **Launch application with proxy**.
 
